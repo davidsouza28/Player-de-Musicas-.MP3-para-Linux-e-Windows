@@ -63,16 +63,27 @@ def refresh_browser():
     try:
         folders = []
         files = []
+        skipped_entries = 0
         with os.scandir(browser_path) as entries:
             for entry in entries:
-                if entry.is_dir():
-                    folders.append((entry.name, True))
-                elif entry.is_file() and entry.name.lower().endswith(".mp3"):
-                    files.append((entry.name, False))
+                try:
+                    if entry.is_dir():
+                        folders.append((entry.name, True))
+                    elif entry.is_file() and entry.name.lower().endswith(".mp3"):
+                        files.append((entry.name, False))
+                except OSError:
+                    skipped_entries += 1
         browser_entries = [("..", True)]
         browser_entries.extend(sorted(folders, key=lambda item: item[0].lower()))
         browser_entries.extend(sorted(files, key=lambda item: item[0].lower()))
-        browser_error = ""
+        browser_error = (
+            f"{skipped_entries} item(ns) ignorado(s): sem permissão de acesso."
+            if skipped_entries
+            else ""
+        )
+    except PermissionError as error:
+        browser_entries = [("..", True)]
+        browser_error = f"Acesso negado à pasta. Verifique as permissões: {error}"
     except OSError as error:
         browser_entries = [("..", True)]
         browser_error = f"Não foi possível abrir a pasta: {error}"
@@ -89,15 +100,23 @@ def open_browser():
 def load_folder_playlist(folder):
     global playlist_folder, playlist_tracks, playlist_scroll, status
     try:
+        tracks = []
+        skipped_entries = 0
         with os.scandir(folder) as entries:
-            playlist_tracks = sorted(
-                (
-                    entry.path
-                    for entry in entries
-                    if entry.is_file() and entry.name.lower().endswith(".mp3")
-                ),
-                key=lambda path: os.path.basename(path).lower(),
-            )
+            for entry in entries:
+                try:
+                    if entry.is_file() and entry.name.lower().endswith(".mp3"):
+                        tracks.append(entry.path)
+                except OSError:
+                    skipped_entries += 1
+        playlist_tracks = sorted(
+            tracks,
+            key=lambda path: os.path.basename(path).lower(),
+        )
+    except PermissionError as error:
+        playlist_tracks = []
+        status = f"Acesso negado à pasta. Verifique as permissões: {error}"
+        return
     except OSError as error:
         playlist_tracks = []
         status = f"Não foi possível carregar a pasta: {error}"
@@ -105,6 +124,8 @@ def load_folder_playlist(folder):
     playlist_folder = folder
     playlist_scroll = 0
     status = f"{len(playlist_tracks)} música(s) na playlist."
+    if skipped_entries:
+        status += f" {skipped_entries} item(ns) ignorado(s) por falta de acesso."
 
 
 def load_track(path):
