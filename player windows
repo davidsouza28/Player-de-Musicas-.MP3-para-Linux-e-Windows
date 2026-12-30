@@ -1,12 +1,3 @@
-Aqui está o código completo reescrito para **Windows**, mantendo o visual, o equalizador FFT e a playlist, mas corrigindo os pontos que travam ou dão `Acesso negado` no Windows:
-
-* **Início inteligente em pastas acessíveis** (`Música`, `Downloads`, `Área de Trabalho` ou raiz do disco), evitando cair direto em pastas protegidas do perfil.
-* **Tratamento por entrada no `os.scandir`**, ignorando junções/atalhos do sistema (`follow_symlinks=False` e captura de `PermissionError`/`OSError`) sem derrubar a pasta inteira.
-* **Botões rápidos de atalho no navegador** (`Música`, `Downloads`, `Disco C:`) para sair de qualquer pasta com um clique.
-* **Navegação segura em `".."`** e **liberação de arquivo antes de carregar outro** (`unload()` quando disponível), reduzindo conflitos no Windows.
-* **Busca (`seek_to`) mais estável para MP3** (usando `rewind()` + `set_pos()` com fallback para `play(start=...)`, já que o `pygame.mixer.music` trata `set_pos` de forma diferente conforme o codec/versão do SDL_mixer).
-
-```python
 import array
 import math
 import os
