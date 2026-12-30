@@ -1,3 +1,12 @@
+Aqui está o código completo reescrito para **Windows**, mantendo o visual, o equalizador FFT e a playlist, mas corrigindo os pontos que travam ou dão `Acesso negado` no Windows:
+
+* **Início inteligente em pastas acessíveis** (`Música`, `Downloads`, `Área de Trabalho` ou raiz do disco), evitando cair direto em pastas protegidas do perfil.
+* **Tratamento por entrada no `os.scandir`**, ignorando junções/atalhos do sistema (`follow_symlinks=False` e captura de `PermissionError`/`OSError`) sem derrubar a pasta inteira.
+* **Botões rápidos de atalho no navegador** (`Música`, `Downloads`, `Disco C:`) para sair de qualquer pasta com um clique.
+* **Navegação segura em `".."`** e **liberação de arquivo antes de carregar outro** (`unload()` quando disponível), reduzindo conflitos no Windows.
+* **Busca (`seek_to`) mais estável para MP3** (usando `rewind()` + `set_pos()` com fallback para `play(start=...)`, já que o `pygame.mixer.music` trata `set_pos` de forma diferente conforme o codec/versão do SDL_mixer).
+
+```python
 import array
 import math
 import os
@@ -539,4 +548,61 @@ while running:
         browser_ui = draw_browser(mouse_position)
     pygame.display.flip()
 
-    for event in pygame.
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+        elif browser_open:
+            if event.type == pygame.MOUSEWHEEL:
+                max_scroll = max(0, len(browser_entries) - browser_ui[2])
+                browser_scroll = min(max_scroll, max(0, browser_scroll - event.y))
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                handle_browser_click(event.pos, *browser_ui)
+        elif event.type == pygame.MOUSEWHEEL and playlist_rect.collidepoint(mouse_position):
+            max_scroll = max(0, len(playlist_tracks) - playlist_rows[2])
+            playlist_scroll = min(max_scroll, max(0, playlist_scroll - event.y))
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if playlist_rect.collidepoint(event.pos):
+                list_top, list_bottom, visible_rows = playlist_rows
+                if list_top <= event.pos[1] < list_bottom:
+                    row = (event.pos[1] - list_top) // 27
+                    track_index = playlist_scroll + row
+                    if track_index < len(playlist_tracks) and row < visible_rows:
+                        load_track(playlist_tracks[track_index])
+            elif progress_rect.inflate(0, 16).collidepoint(event.pos) and duration > 0:
+                seeking = True
+                relative_x = min(
+                    progress_rect.width,
+                    max(0, event.pos[0] - progress_rect.x),
+                )
+                seek_position = duration * relative_x / progress_rect.width
+            else:
+                for label, rect in buttons:
+                    if rect.collidepoint(event.pos):
+                        if label == "Abrir MP3":
+                            open_browser()
+                        elif label == "Play":
+                            play()
+                        elif label == "Pause":
+                            pause()
+                        elif label == "Continuar":
+                            resume()
+                        elif label == "Stop":
+                            stop()
+                        break
+        elif event.type == pygame.MOUSEMOTION and seeking:
+            relative_x = min(
+                progress_rect.width,
+                max(0, event.pos[0] - progress_rect.x),
+            )
+            seek_position = duration * relative_x / progress_rect.width
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and seeking:
+            seeking = False
+            seek_to(seek_position)
+
+    clock.tick(60)
+
+pygame.mixer.music.stop()
+pygame.quit()
+sys.exit()
+
+```
