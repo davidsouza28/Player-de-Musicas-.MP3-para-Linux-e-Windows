@@ -595,5 +595,3 @@ while running:
 pygame.mixer.music.stop()
 pygame.quit()
 sys.exit()
-
-```
